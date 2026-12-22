@@ -1,0 +1,39 @@
+body {
+  margin: 0;
+  background: #222;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: Arial, sans-serif;
+  color: white;
+}
+canvas {
+  margin-top: 20px;
+  border: 4px solid #555;
+  /* Scaling: never wider than the window (Lesson 13) */
+  max-width: calc(100% - 8px);
+  height: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+/* Phones and tablets: the game fills the screen, and nothing is cut */
+body.touch {
+  height: 100vh;
+  height: 100dvh;
+  justify-content: center;
+  overflow: hidden;
+}
+body.touch h1 { display: none; }
+body.touch canvas {
+  margin: 0;
+  border: none;
+  max-width: none;
+  width: min(100vw, calc(100vh * 16 / 9));
+  width: min(100vw, calc(100dvh * 16 / 9));
+}
+#turnPhone { display: none; font-size: 20px; }
+@media (orientation: portrait) {
+  body.touch #turnPhone { display: block; }
+}
