@@ -4504,6 +4504,7 @@
       keys.right = false;
       keys.jump = false;
       spawnConfetti();
+      pickTitle(); // a new brave title for this win
     }
   }
 
@@ -4619,10 +4620,21 @@
     return 1;
   }
 
+  // More brave titles (Noam's idea): every win picks one title from the list of its stars
+  const RANK_TITLES = {
+    3: ["!אלוף הסליימים", "!אגדת הסליימים", "!בלתי ניתן לעצירה", "!מלך הקפיצות"],
+    2: ["!גיבור אמיץ", "!לוחם ללא חת", "!אביר הג'לי", "!שומר הממלכה"],
+    1: ["!הצלחת, כל הכבוד", "!לא ויתרת", "!שורד אמיתי", "!הרפתקן אמיץ"]
+  };
+  let titlePick = 0; // which title from the list (picked once, when you win)
+
+  function pickTitle() {
+    titlePick = Math.floor(Math.random() * 4);
+  }
+
   function rankTitle(stars) {
-    if (stars === 3) return "!אלוף הסליימים";
-    if (stars === 2) return "!גיבור אמיץ";
-    return "!הצלחת, כל הכבוד";
+    const titles = RANK_TITLES[stars] || RANK_TITLES[1];
+    return titles[titlePick % titles.length];
   }
 
   // How far we walked, in "meters" (40 pixels = 1 meter)
@@ -6096,6 +6108,22 @@
     check("3 stars when you almost never got hit", countStars(2) === 3);
     check("2 stars when you got hit a few times", countStars(6) === 2);
     check("1 star when you got hit a lot", countStars(20) === 1);
+
+    // More brave titles: 4 titles for every number of stars, and the old ones are still there
+    check("Titles: 4 brave titles for 1, 2 and 3 stars",
+      [1, 2, 3].every(s => RANK_TITLES[s].length === 4));
+    check("Titles: the first titles are still the old ones",
+      RANK_TITLES[3][0] === "!אלוף הסליימים" && RANK_TITLES[2][0] === "!גיבור אמיץ" &&
+      RANK_TITLES[1][0] === "!הצלחת, כל הכבוד");
+    const savedTitlePick = titlePick;
+    let titlesOk = true;
+    for (let i = 0; i < 20; i++) {
+      pickTitle();
+      const t = rankTitle(3);
+      if (!RANK_TITLES[3].includes(t) || rankTitle(3) !== t) titlesOk = false; // same title all the win
+    }
+    check("Titles: a win picks a 3-star title, and it doesn't jump around", titlesOk);
+    titlePick = savedTitlePick;
     check("The ending has 3 parts in order",
       endingPart(0) === "party" && endingPart(PARTY_TIME) === "map" && endingPart(PARTY_TIME + MAP_TIME) === "summary");
     journey.length = 0;
