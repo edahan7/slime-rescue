@@ -7,11 +7,17 @@ body {
   font-family: Arial, sans-serif;
   color: white;
 }
+h1 {
+  margin: 10px 0 0;
+  font-size: 28px;
+}
 canvas {
-  margin-top: 20px;
+  margin-top: 10px;
   border: 4px solid #555;
-  /* Scaling: never wider than the window (Lesson 13) */
-  max-width: calc(100% - 8px);
+  /* Big screen (after Lesson 15): as big as the window, and the whole game is always seen */
+  width: min(calc(100vw - 40px), calc((100vh - 90px) * 16 / 9));
+  width: min(calc(100vw - 40px), calc((100dvh - 90px) * 16 / 9));
+  aspect-ratio: 16 / 9;
   height: auto;
   touch-action: none;
   user-select: none;

@@ -7,8 +7,28 @@
   const canvas = document.getElementById("game");
   const ctx = canvas.getContext("2d"); // ctx = the "pen" we draw with
 
+  // The game world is always drawn as 800 x 450, even when the screen shows it bigger
+  const GAME_WIDTH = 800;
+  const GAME_HEIGHT = 450;
+
+  // ===== Big and sharp screen (after Lesson 15) =====
+  // The CSS makes the game as big as the window. Then the canvas gets more real pixels,
+  // so it looks sharp and not blurry (High Resolution). pixelScale = real pixels per game pixel.
+  let pixelScale = 1;
+  function fitCanvas() {
+    const shownWidth = canvas.clientWidth;          // how wide the game looks on the screen (no border)
+    const sharpness = window.devicePixelRatio || 1; // good screens have more pixels
+    pixelScale = Math.min(4, Math.max(1, shownWidth * sharpness / GAME_WIDTH));
+    canvas.width = Math.round(GAME_WIDTH * pixelScale);
+    canvas.height = Math.round(GAME_HEIGHT * pixelScale);
+    // (a new canvas size resets the pen, so we set the scale again right away)
+    ctx.setTransform(pixelScale, 0, 0, pixelScale, 0, 0);
+  }
+  fitCanvas();
+  window.addEventListener("resize", fitCanvas);
+
   const GROUND_HEIGHT = 60;       // how tall the ground is (in pixels)
-  const GROUND_TOP = canvas.height - GROUND_HEIGHT; // the y where the ground starts
+  const GROUND_TOP = GAME_HEIGHT - GROUND_HEIGHT; // the y where the ground starts
 
   // Lesson 10: the world has 2 levels side by side. Level 1 is on the left,
   // level 2 (sunset!) is on the right. The palace gate takes you from 1 to 2.
@@ -189,7 +209,7 @@
       sunset.addColorStop(0.75, "#f2763a"); // orange
       sunset.addColorStop(1, "#ffd27a");    // gold (horizon)
       ctx.fillStyle = sunset;
-      ctx.fillRect(0, 0, canvas.width, GROUND_TOP);
+      ctx.fillRect(0, 0, GAME_WIDTH, GROUND_TOP);
       return;
     }
     const gradient = ctx.createLinearGradient(0, 0, 0, GROUND_TOP);
@@ -197,7 +217,7 @@
     gradient.addColorStop(0.6, "#7fbcef"); // lighter blue
     gradient.addColorStop(1, "#dcecf7");   // almost white (horizon)
     ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, canvas.width, GROUND_TOP);
+    ctx.fillRect(0, 0, GAME_WIDTH, GROUND_TOP);
   }
 
   // ===== Sun =====
@@ -286,7 +306,7 @@
 
     // Turn heights into points on the screen
     return heights.map((height, i) => ({
-      x: (i / count) * canvas.width,
+      x: (i / count) * GAME_WIDTH,
       y: GROUND_TOP - height
     }));
   }
@@ -321,7 +341,7 @@
     for (const point of points) {
       ctx.lineTo(point.x, point.y);
     }
-    ctx.lineTo(canvas.width, GROUND_TOP);
+    ctx.lineTo(GAME_WIDTH, GROUND_TOP);
     ctx.closePath();
   }
 
@@ -346,16 +366,16 @@
       snow.addColorStop(0, "rgba(255, 255, 255, 0.95)");
       snow.addColorStop(1, "rgba(255, 255, 255, 0)");
       ctx.fillStyle = snow;
-      ctx.fillRect(0, highest, canvas.width, snowLine - highest);
+      ctx.fillRect(0, highest, GAME_WIDTH, snowLine - highest);
       ctx.restore();
     }
   }
 
   // Draw a mountain row twice, side by side, so it never runs out when the camera moves
   function drawMountainLayer(layer) {
-    const shift = Math.round(cameraX * layer.parallax) % canvas.width;
+    const shift = Math.round(cameraX * layer.parallax) % GAME_WIDTH;
     // The second copy overlaps by 1 pixel, so no thin line shows between them
-    for (const offset of [-shift, canvas.width - shift - 1]) {
+    for (const offset of [-shift, GAME_WIDTH - shift - 1]) {
       ctx.save();
       ctx.translate(offset, 0);
       drawMountainShape(layer);
@@ -371,7 +391,7 @@
   // when the game starts (if we chose every frame, the clouds would jump around!)
   const clouds = [];
   while (clouds.length < CLOUD_COUNT) {
-    const x = randomBetween(80, canvas.width - 80);
+    const x = randomBetween(80, GAME_WIDTH - 80);
     const y = randomBetween(50, 190);   // only in the top part of the sky
 
     // Don't cover the sun: if too close, pick another place
@@ -434,7 +454,7 @@
 
   function drawClouds() {
     // When a cloud leaves one side of the screen, it comes back on the other side
-    const loop = canvas.width + 300;
+    const loop = GAME_WIDTH + 300;
     for (const cloud of clouds) {
       const x = ((cloud.x - cameraX * CLOUD_PARALLAX) % loop + loop) % loop - 150;
       drawCloud(cloud, x);
@@ -799,19 +819,19 @@
   for (let i = 0; i < 450; i++) {
     soilSpots.push({
       x: randomBetween(0, WORLD_WIDTH),
-      y: randomBetween(GROUND_TOP + 22, canvas.height),
+      y: randomBetween(GROUND_TOP + 22, GAME_HEIGHT),
       r: randomBetween(1, 3)
     });
   }
 
   // Is this x on the screen right now? (no need to draw things we can't see)
   function isVisible(x, margin) {
-    return x > cameraX - margin && x < cameraX + canvas.width + margin;
+    return x > cameraX - margin && x < cameraX + GAME_WIDTH + margin;
   }
 
   // Is any part of the area from left to right on the screen?
   function isAreaVisible(left, right) {
-    return right > cameraX && left < cameraX + canvas.width;
+    return right > cameraX && left < cameraX + GAME_WIDTH;
   }
 
   // The ground is drawn in "world" position (the camera moves it)
@@ -821,14 +841,14 @@
     grassGradient.addColorStop(0, "#4b9e2f");
     grassGradient.addColorStop(1, "#2d6e1f");
     ctx.fillStyle = grassGradient;
-    ctx.fillRect(cameraX, GROUND_TOP, canvas.width, 22);
+    ctx.fillRect(cameraX, GROUND_TOP, GAME_WIDTH, 22);
 
     // Dirt (soil) under the grass
-    const dirtGradient = ctx.createLinearGradient(0, GROUND_TOP + 18, 0, canvas.height);
+    const dirtGradient = ctx.createLinearGradient(0, GROUND_TOP + 18, 0, GAME_HEIGHT);
     dirtGradient.addColorStop(0, "#6b4a2b");
     dirtGradient.addColorStop(1, "#3e2a17");
     ctx.fillStyle = dirtGradient;
-    ctx.fillRect(cameraX, GROUND_TOP + 18, canvas.width, GROUND_HEIGHT - 18);
+    ctx.fillRect(cameraX, GROUND_TOP + 18, GAME_WIDTH, GROUND_HEIGHT - 18);
 
     ctx.fillStyle = "rgba(30, 18, 8, 0.5)";
     for (const spot of soilSpots) {
@@ -895,22 +915,22 @@
     deep.addColorStop(0, "#3a2616");
     deep.addColorStop(1, "#000000");
     ctx.fillStyle = deep;
-    ctx.fillRect(pit.x1, GROUND_TOP - 1, width, canvas.height - GROUND_TOP + 1);
+    ctx.fillRect(pit.x1, GROUND_TOP - 1, width, GAME_HEIGHT - GROUND_TOP + 1);
 
     // Rocky walls on both sides (bumpy edges)
     for (const side of [-1, 1]) {
       const edge = side < 0 ? pit.x1 : pit.x2;
-      const wall = ctx.createLinearGradient(0, GROUND_TOP, 0, canvas.height);
+      const wall = ctx.createLinearGradient(0, GROUND_TOP, 0, GAME_HEIGHT);
       wall.addColorStop(0, "#5a3d22");
       wall.addColorStop(1, "#140c06");
       ctx.fillStyle = wall;
       ctx.beginPath();
       ctx.moveTo(edge, GROUND_TOP);
-      for (let y = GROUND_TOP; y <= canvas.height; y += 8) {
+      for (let y = GROUND_TOP; y <= GAME_HEIGHT; y += 8) {
         const bump = 4 + Math.sin(y * 0.7 + edge) * 3;
         ctx.lineTo(edge - side * bump, y);
       }
-      ctx.lineTo(edge, canvas.height);
+      ctx.lineTo(edge, GAME_HEIGHT);
       ctx.closePath();
       ctx.fill();
     }
@@ -1134,7 +1154,7 @@
   }
 
   function drawCaveFloor() {
-    const floor = ctx.createLinearGradient(0, GROUND_TOP, 0, canvas.height);
+    const floor = ctx.createLinearGradient(0, GROUND_TOP, 0, GAME_HEIGHT);
     floor.addColorStop(0, "#5a4a3e");
     floor.addColorStop(1, "#2e241d");
     ctx.fillStyle = floor;
@@ -1159,7 +1179,7 @@
     dark.addColorStop(0.85, "rgba(8, 4, 12, 0.45)");
     dark.addColorStop(1, "rgba(8, 4, 12, 0.05)");
     ctx.fillStyle = dark;
-    ctx.fillRect(CAVE_START, 0, CAVE_END - CAVE_START, canvas.height);
+    ctx.fillRect(CAVE_START, 0, CAVE_END - CAVE_START, GAME_HEIGHT);
 
     // Warm lava light ("lighter" adds light on top)
     ctx.globalCompositeOperation = "lighter";
@@ -1169,7 +1189,7 @@
       light.addColorStop(0, "rgba(255, 120, 30, 0.35)");
       light.addColorStop(1, "rgba(255, 120, 30, 0)");
       ctx.fillStyle = light;
-      ctx.fillRect(pool.center - 220, 0, 440, canvas.height);
+      ctx.fillRect(pool.center - 220, 0, 440, GAME_HEIGHT);
     }
     for (const drip of lavaDrips) {
       const light = ctx.createRadialGradient(drip.x, drip.y, 2, drip.x, drip.y, 45);
@@ -1443,7 +1463,7 @@
         player.x = Math.max(pit.x1, Math.min(pit.x2 - player.width, player.x));
       }
       // Fell all the way down
-      if (player.y > canvas.height + 40) {
+      if (player.y > GAME_HEIGHT + 40) {
         fallIntoPit(pit);
       }
     }
@@ -3410,13 +3430,13 @@
   function weaponCard(i) {
     const width = 190;
     const gap = 20;
-    const startX = (canvas.width - (3 * width + 2 * gap)) / 2;
+    const startX = (GAME_WIDTH - (3 * width + 2 * gap)) / 2;
     return { x: startX + i * (width + gap), y: 130, width: width, height: 230 };
   }
 
   // The two tab buttons at the top of the shop
   function tabButton(tab) {
-    if (shopTabs().length === 1) return { x: canvas.width / 2 - 60, y: 55, width: 120, height: 34 };
+    if (shopTabs().length === 1) return { x: GAME_WIDTH / 2 - 60, y: 55, width: 120, height: 34 };
     return { x: tab === "skins" ? 410 : 270, y: 55, width: 120, height: 34 };
   }
 
@@ -3431,7 +3451,7 @@
     const width = 140;
     const height = 115;
     const gap = 16;
-    const startX = (canvas.width - (4 * width + 3 * gap)) / 2;
+    const startX = (GAME_WIDTH - (4 * width + 3 * gap)) / 2;
     return {
       x: startX + (i % 4) * (width + gap),
       y: 130 + Math.floor(i / 4) * (height + 14),
@@ -3443,7 +3463,7 @@
   function drawShop() {
     // Darken the game behind the shop
     ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
     // Wooden panel
     const panel = ctx.createLinearGradient(0, 40, 0, 410);
@@ -3482,11 +3502,11 @@
     drawText(String(coinCount), 145, 73, 20, "#ffe08a");
 
     if (shopTab === "skins") {
-      drawText("בחר את הצבע של הסליים שלך", canvas.width / 2, 112, 16, "#f3e3c3");
+      drawText("בחר את הצבע של הסליים שלך", GAME_WIDTH / 2, 112, 16, "#f3e3c3");
     } else {
-      drawText("קנה נשק כדי לנצח את שומר הכלא", canvas.width / 2, 112, 16, "#f3e3c3");
+      drawText("קנה נשק כדי לנצח את שומר הכלא", GAME_WIDTH / 2, 112, 16, "#f3e3c3");
       drawWeaponCards();
-      drawText(touchMode ? "גע בנשק כדי לקנות" : "Tab להחליף   •   ← → לבחור   •   Enter לקנות   •   Esc לצאת", canvas.width / 2, 395, 14, "#f3e3c3");
+      drawText(touchMode ? "גע בנשק כדי לקנות" : "Tab להחליף   •   ← → לבחור   •   Enter לקנות   •   Esc לצאת", GAME_WIDTH / 2, 395, 14, "#f3e3c3");
       return;
     }
 
@@ -3516,7 +3536,7 @@
       }
     }
 
-    drawText(touchMode ? "גע בסליים כדי לבחור" : (inWeaponShop ? "Tab להחליף   •   " : "") + "← → לבחור   •   Enter לאשר   •   Esc לצאת", canvas.width / 2, 395, 14, "#f3e3c3");
+    drawText(touchMode ? "גע בסליים כדי לבחור" : (inWeaponShop ? "Tab להחליף   •   " : "") + "← → לבחור   •   Enter לאשר   •   Esc לצאת", GAME_WIDTH / 2, 395, 14, "#f3e3c3");
   }
 
   function drawWeaponCards() {
@@ -3560,8 +3580,8 @@
   canvas.addEventListener("click", event => {
     if (gameState !== "shop") return;
     const box = canvas.getBoundingClientRect();
-    const mouseX = (event.clientX - box.left) * canvas.width / box.width;
-    const mouseY = (event.clientY - box.top) * canvas.height / box.height;
+    const mouseX = (event.clientX - box.left) * GAME_WIDTH / box.width;
+    const mouseY = (event.clientY - box.top) * GAME_HEIGHT / box.height;
     function inside(r) {
       return mouseX > r.x && mouseX < r.x + r.width && mouseY > r.y && mouseY < r.y + r.height;
     }
@@ -3923,10 +3943,10 @@
     const fog = gateFog();
     if (fog <= 0) return;
     ctx.fillStyle = "rgba(70, 60, 90, " + (0.85 * fog) + ")";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
     // Big soft clouds of fog drifting by
     for (let i = 0; i < 9; i++) {
-      const fx = ((i * 140 + frameCount * (0.6 + (i % 3) * 0.3)) % (canvas.width + 300)) - 150;
+      const fx = ((i * 140 + frameCount * (0.6 + (i % 3) * 0.3)) % (GAME_WIDTH + 300)) - 150;
       const fy = 60 + (i * 97) % 340;
       const puff = ctx.createRadialGradient(fx, fy, 10, fx, fy, 170);
       puff.addColorStop(0, "rgba(200, 195, 215, " + (0.55 * fog) + ")");
@@ -3959,8 +3979,8 @@
     if (levelTitleTimer <= 0 || gameState !== "play") return;
     levelTitleTimer--;
     ctx.globalAlpha = Math.min(1, levelTitleTimer / 40);
-    drawText("Level 2", canvas.width / 2, 170, 54, "#ffd27a", "rgba(60, 20, 40, 0.85)");
-    drawText("!שלב 2: ארץ השקיעה", canvas.width / 2, 220, 24, "white", "rgba(60, 20, 40, 0.85)");
+    drawText("Level 2", GAME_WIDTH / 2, 170, 54, "#ffd27a", "rgba(60, 20, 40, 0.85)");
+    drawText("!שלב 2: ארץ השקיעה", GAME_WIDTH / 2, 220, 24, "white", "rgba(60, 20, 40, 0.85)");
     ctx.globalAlpha = 1;
   }
 
@@ -4455,13 +4475,13 @@
   function drawBossBar() {
     if (currentLevel !== 2 || gameState !== "play" || !dragon.alive) return;
     if (player.x + player.width / 2 < ARENA_LEFT - 350) return;
-    const x = canvas.width / 2 - 120;
-    const y = canvas.height - 54; // at the bottom, so it doesn't hide the messages
+    const x = GAME_WIDTH / 2 - 120;
+    const y = GAME_HEIGHT - 54; // at the bottom, so it doesn't hide the messages
     ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
     ctx.beginPath();
     ctx.roundRect(x, y, 240, 44, 10);
     ctx.fill();
-    drawText("🐉 דרקון האש", canvas.width / 2, y + 13, 14, "#ffcf8a");
+    drawText("🐉 דרקון האש", GAME_WIDTH / 2, y + 13, 14, "#ffcf8a");
     for (let i = 0; i < DRAGON_MAX_HITS; i++) {
       const full = i < dragon.hits;
       const bar = ctx.createLinearGradient(0, y + 25, 0, y + 37);
@@ -4495,7 +4515,7 @@
   function spawnConfetti() {
     for (let i = 0; i < 160; i++) {
       confetti.push({
-        x: randomBetween(0, canvas.width),
+        x: randomBetween(0, GAME_WIDTH),
         y: randomBetween(-250, 0),
         vx: randomBetween(-1, 1),
         vy: randomBetween(1.5, 3.5),
@@ -4508,7 +4528,7 @@
     }
   }
 
-  function spawnFirework(x = randomBetween(120, canvas.width - 120), y = randomBetween(60, 200)) {
+  function spawnFirework(x = randomBetween(120, GAME_WIDTH - 120), y = randomBetween(60, 200)) {
     const color = randomItem(PARTY_COLORS);
     for (let i = 0; i < 60; i++) {
       const angle = (i / 60) * Math.PI * 2;
@@ -4531,7 +4551,7 @@
       piece.angle += piece.spin;
     }
     for (let i = confetti.length - 1; i >= 0; i--) {
-      if (confetti[i].y > canvas.height + 20) confetti.splice(i, 1);
+      if (confetti[i].y > GAME_HEIGHT + 20) confetti.splice(i, 1);
     }
 
     endingTimer++;
@@ -4645,23 +4665,23 @@
   // A dark background panel for the ending
   function drawEndingPanel(fadeIn) {
     ctx.globalAlpha = Math.min(1, fadeIn / 20);
-    const bg = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    const bg = ctx.createLinearGradient(0, 0, 0, GAME_HEIGHT);
     bg.addColorStop(0, "#1b1440");
     bg.addColorStop(1, "#3a1d4f");
     ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
     ctx.globalAlpha = 1;
   }
 
   // --- Part 1: party! ---
   function drawEndingParty(t) {
     ctx.fillStyle = "rgba(20, 10, 40, " + Math.min(0.55, t / 40) + ")";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
     // Title pops in
     const pop = Math.min(1, t / 20) * (1 + Math.sin(t * 0.12) * 0.04);
     ctx.save();
-    ctx.translate(canvas.width / 2, 95);
+    ctx.translate(GAME_WIDTH / 2, 95);
     ctx.scale(pop, pop);
     if (!dragon.alive) {
       drawText("VICTORY!", 0, -10, 58, "#ffd56a", "#5a3a00");
@@ -4671,7 +4691,7 @@
     ctx.restore();
     if (!dragon.alive) {
       drawText(friend.state === "free" ? "!ניצחת את דרקון האש והצלת את החבר" : "!ניצחת את דרקון האש",
-        canvas.width / 2, 145, 24, "white", "rgba(0, 0, 0, 0.6)");
+        GAME_WIDTH / 2, 145, 24, "white", "rgba(0, 0, 0, 0.6)");
     }
 
     // The two friends jump together
@@ -4694,13 +4714,13 @@
     }
     ctx.globalAlpha = 1;
 
-    drawText("!ביחד לנצח", canvas.width / 2, 395, 26, "white", "rgba(0, 0, 0, 0.6)");
+    drawText("!ביחד לנצח", GAME_WIDTH / 2, 395, 26, "white", "rgba(0, 0, 0, 0.6)");
   }
 
   // --- Part 2: the map of our journey ---
   function drawEndingMap(t) {
     drawEndingPanel(t);
-    drawText("!המסע שלך", canvas.width / 2, 45, 32, "#ffd56a", "#3b2414");
+    drawText("!המסע שלך", GAME_WIDTH / 2, 45, 32, "#ffd56a", "#3b2414");
 
     const left = 70;
     const right = 730;
@@ -4793,8 +4813,8 @@
     }
 
     const hitsSoFar = hitSpots.filter(index => index < shown).length;
-    drawText("פגיעות בדרך: " + hitsSoFar, canvas.width / 2, 370, 18, "#ff9b9b");
-    drawText("הקו הוא הדרך שעשית   •   ✖ = נפגעת", canvas.width / 2, 400, 15, "#cfc6ff");
+    drawText("פגיעות בדרך: " + hitsSoFar, GAME_WIDTH / 2, 370, 18, "#ff9b9b");
+    drawText("הקו הוא הדרך שעשית   •   ✖ = נפגעת", GAME_WIDTH / 2, 400, 15, "#cfc6ff");
   }
 
   // --- Part 3: the summary with stars ---
@@ -4817,7 +4837,7 @@
 
   function drawEndingSummary(t) {
     drawEndingPanel(t);
-    drawText("!סיכום המשחק", canvas.width / 2, 42, 32, "#ffd56a", "#3b2414");
+    drawText("!סיכום המשחק", GAME_WIDTH / 2, 42, 32, "#ffd56a", "#3b2414");
 
     // Rows slide in one after another, and the numbers count up
     const rows = summaryRows();
@@ -4856,7 +4876,7 @@
     if (starTime > 50) {
       const pop = Math.min(1, (starTime - 50) / 12);
       ctx.save();
-      ctx.translate(canvas.width / 2, 395);
+      ctx.translate(GAME_WIDTH / 2, 395);
       ctx.scale(pop, pop);
       drawText(rankTitle(stars), 0, 0, 30, "#7dff7d", "#0d3d14");
       ctx.restore();
@@ -4864,7 +4884,7 @@
 
     // Play again (blinking)
     if (starTime > 80 && Math.floor(frameCount / 30) % 2 === 0) {
-      drawText(touchMode ? "גע במסך כדי לשחק שוב" : "לחץ Enter כדי לשחק שוב", canvas.width / 2, 432, 16, "white");
+      drawText(touchMode ? "גע במסך כדי לשחק שוב" : "לחץ Enter כדי לשחק שוב", GAME_WIDTH / 2, 432, 16, "white");
     }
   }
 
@@ -4875,7 +4895,7 @@
     else drawEndingSummary(endingTimer - PARTY_TIME - MAP_TIME);
 
     if (part !== "summary") {
-      drawText(touchMode ? "גע = דלג" : "Enter = דלג", canvas.width - 60, canvas.height - 18, 13, "rgba(255, 255, 255, 0.6)");
+      drawText(touchMode ? "גע = דלג" : "Enter = דלג", GAME_WIDTH - 60, GAME_HEIGHT - 18, 13, "rgba(255, 255, 255, 0.6)");
     }
   }
 
@@ -4941,7 +4961,7 @@
   ];
 
   function startButton() {
-    return { x: canvas.width / 2 - 110, y: 135, width: 220, height: 62 };
+    return { x: GAME_WIDTH / 2 - 110, y: 135, width: 220, height: 62 };
   }
 
   function startGame() {
@@ -4956,14 +4976,14 @@
 
   function drawStartScreen() {
     ctx.fillStyle = "rgba(10, 15, 40, 0.5)";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    drawText("מבצע חילוץ: סליים", canvas.width / 2, 75, 50, "#ffd56a", "#3b2414");
+    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    drawText("מבצע חילוץ: סליים", GAME_WIDTH / 2, 75, 50, "#ffd56a", "#3b2414");
 
     // The Start button (it glows and grows a little)
     const b = startButton();
     const glow = 0.5 + Math.sin(frameCount * 0.07) * 0.5;
     ctx.save();
-    ctx.translate(canvas.width / 2, b.y + b.height / 2);
+    ctx.translate(GAME_WIDTH / 2, b.y + b.height / 2);
     ctx.scale(1 + glow * 0.04, 1 + glow * 0.04);
     ctx.shadowColor = "#ffd23f";
     ctx.shadowBlur = 10 + glow * 16;
@@ -5003,8 +5023,8 @@
   canvas.addEventListener("click", event => {
     if (gameState !== "start") return;
     const box = canvas.getBoundingClientRect();
-    const mouseX = (event.clientX - box.left) * canvas.width / box.width;
-    const mouseY = (event.clientY - box.top) * canvas.height / box.height;
+    const mouseX = (event.clientX - box.left) * GAME_WIDTH / box.width;
+    const mouseY = (event.clientY - box.top) * GAME_HEIGHT / box.height;
     const b = startButton();
     if (mouseX > b.x && mouseX < b.x + b.width && mouseY > b.y && mouseY < b.y + b.height) startGame();
   });
@@ -5041,13 +5061,13 @@
 
   function drawPauseScreen() {
     ctx.fillStyle = "rgba(10, 15, 40, 0.65)";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
     ctx.fillStyle = "rgba(255, 255, 255, 0.15)";
     ctx.beginPath();
-    ctx.arc(canvas.width / 2, 125, 52, 0, Math.PI * 2);
+    ctx.arc(GAME_WIDTH / 2, 125, 52, 0, Math.PI * 2);
     ctx.fill();
-    drawPauseBars(canvas.width / 2, 125, 52);
-    drawText("עצרת את המשחק באמצע", canvas.width / 2, 220, 34, "#ffd56a", "#3b2414");
+    drawPauseBars(GAME_WIDTH / 2, 125, 52);
+    drawText("עצרת את המשחק באמצע", GAME_WIDTH / 2, 220, 34, "#ffd56a", "#3b2414");
     const b = resumeButton;
     const green = ctx.createLinearGradient(0, b.y, 0, b.y + b.height);
     green.addColorStop(0, "#6be36b");
@@ -5059,8 +5079,8 @@
     ctx.strokeStyle = "white";
     ctx.lineWidth = 2.5;
     ctx.stroke();
-    drawText("לחץ כאן בשביל להמשיך", canvas.width / 2, b.y + b.height / 2 + 1, 25, "white", "rgba(0, 60, 0, 0.6)");
-    if (!touchMode) drawText("או לחץ P", canvas.width / 2, b.y + b.height + 25, 17, "rgba(255, 255, 255, 0.8)");
+    drawText("לחץ כאן בשביל להמשיך", GAME_WIDTH / 2, b.y + b.height / 2 + 1, 25, "white", "rgba(0, 60, 0, 0.6)");
+    if (!touchMode) drawText("או לחץ P", GAME_WIDTH / 2, b.y + b.height + 25, 17, "rgba(255, 255, 255, 0.8)");
   }
 
   // Click the pause button, or the "continue" button
@@ -5068,8 +5088,8 @@
     const b = gameState === "play" ? pauseButton : (gameState === "paused" ? resumeButton : null);
     if (!b) return;
     const box = canvas.getBoundingClientRect();
-    const mouseX = (event.clientX - box.left) * canvas.width / box.width;
-    const mouseY = (event.clientY - box.top) * canvas.height / box.height;
+    const mouseX = (event.clientX - box.left) * GAME_WIDTH / box.width;
+    const mouseY = (event.clientY - box.top) * GAME_HEIGHT / box.height;
     if (mouseX > b.x && mouseX < b.x + b.width && mouseY > b.y && mouseY < b.y + b.height) togglePause();
   });
 
@@ -5124,8 +5144,8 @@
     if (!isMuteButtonShown()) return;
     const b = muteButton;
     const box = canvas.getBoundingClientRect();
-    const mouseX = (event.clientX - box.left) * canvas.width / box.width;
-    const mouseY = (event.clientY - box.top) * canvas.height / box.height;
+    const mouseX = (event.clientX - box.left) * GAME_WIDTH / box.width;
+    const mouseY = (event.clientY - box.top) * GAME_HEIGHT / box.height;
     if (mouseX > b.x && mouseX < b.x + b.width && mouseY > b.y && mouseY < b.y + b.height) toggleMute();
   });
 
@@ -5143,6 +5163,7 @@
   function turnOnTouchMode() {
     touchMode = true;
     document.body.classList.add("touch"); // (the CSS makes the game fill the screen)
+    fitCanvas(); // the game got a new size: make it sharp again
   }
   if (window.matchMedia("(pointer: coarse)").matches) turnOnTouchMode(); // "coarse" = a finger, not a mouse
   window.addEventListener("touchstart", turnOnTouchMode, { passive: true });
@@ -5151,8 +5172,8 @@
   // on the real screen into a place in the 800 x 450 game
   function screenToGame(clientX, clientY, box) {
     return {
-      x: (clientX - box.left) * canvas.width / box.width,
-      y: (clientY - box.top) * canvas.height / box.height
+      x: (clientX - box.left) * GAME_WIDTH / box.width,
+      y: (clientY - box.top) * GAME_HEIGHT / box.height
     };
   }
 
@@ -5253,7 +5274,7 @@
   let gameOverTimer = 0; // counts frames on the Game Over screen
 
   function restartButton() {
-    return { x: canvas.width / 2 - 100, y: 290, width: 200, height: 54 };
+    return { x: GAME_WIDTH / 2 - 100, y: 290, width: 200, height: 54 };
   }
 
   function drawGameOver() {
@@ -5262,16 +5283,16 @@
 
     // Dark red curtain over the game
     ctx.fillStyle = "rgba(20, 0, 0, " + (0.75 * fadeIn) + ")";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
     ctx.globalAlpha = fadeIn;
 
     // Big shaking "GAME OVER"
     const shake = gameOverTimer < 50 ? Math.sin(gameOverTimer * 0.9) * (50 - gameOverTimer) * 0.15 : 0;
-    drawText("GAME OVER", canvas.width / 2 + shake, 140, 72, "#ff3030", "rgba(0, 0, 0, 0.9)");
-    drawText("!נגמרו הלבבות", canvas.width / 2, 205, 26, "white");
+    drawText("GAME OVER", GAME_WIDTH / 2 + shake, 140, 72, "#ff3030", "rgba(0, 0, 0, 0.9)");
+    drawText("!נגמרו הלבבות", GAME_WIDTH / 2, 205, 26, "white");
 
     // The sad slime (with a tear) in the middle
-    drawSlime(canvas.width / 2, 268, 1.2, 1.2, currentSkin, 0, false, "sad");
+    drawSlime(GAME_WIDTH / 2, 268, 1.2, 1.2, currentSkin, 0, false, "sad");
 
     // The Restart button (it glows a little)
     const b = restartButton();
@@ -5292,8 +5313,8 @@
     ctx.beginPath();
     ctx.roundRect(b.x, b.y, b.width, b.height, 14);
     ctx.stroke();
-    drawText("↻ Restart", canvas.width / 2, b.y + b.height / 2, 28, "white", "rgba(0, 60, 0, 0.6)");
-    if (!touchMode) drawText("או לחץ Enter", canvas.width / 2, b.y + b.height + 24, 16, "rgba(255, 255, 255, 0.75)");
+    drawText("↻ Restart", GAME_WIDTH / 2, b.y + b.height / 2, 28, "white", "rgba(0, 60, 0, 0.6)");
+    if (!touchMode) drawText("או לחץ Enter", GAME_WIDTH / 2, b.y + b.height + 24, 16, "rgba(255, 255, 255, 0.75)");
     ctx.globalAlpha = 1;
   }
 
@@ -5301,8 +5322,8 @@
   canvas.addEventListener("click", event => {
     if (gameState !== "gameover") return;
     const box = canvas.getBoundingClientRect();
-    const mouseX = (event.clientX - box.left) * canvas.width / box.width;
-    const mouseY = (event.clientY - box.top) * canvas.height / box.height;
+    const mouseX = (event.clientX - box.left) * GAME_WIDTH / box.width;
+    const mouseY = (event.clientY - box.top) * GAME_HEIGHT / box.height;
     const b = restartButton();
     if (mouseX > b.x && mouseX < b.x + b.width && mouseY > b.y && mouseY < b.y + b.height) {
       restartGame();
@@ -5324,8 +5345,8 @@
   // The camera keeps the slime in the middle of the screen,
   // but never shows outside the world
   function updateCamera() {
-    const target = player.x + player.width / 2 - canvas.width / 2;
-    cameraX = Math.max(levelLeft(), Math.min(levelRight() - canvas.width, target));
+    const target = player.x + player.width / 2 - GAME_WIDTH / 2;
+    cameraX = Math.max(levelLeft(), Math.min(levelRight() - GAME_WIDTH, target));
   }
 
   let hitFlash = 0; // red flash when something hits (1 = strong, 0 = none)
@@ -5476,7 +5497,7 @@
     // Near the knights: tell the player what to do
     if (gameState === "play" && isSlimeAngry()) {
       const hint = currentWeapon ? (touchMode ? "!קפוץ על ראש האביר, או תכה אותו" : "!קפוץ על ראש האביר, או לחץ X") : "!קפוץ על ראש האביר";
-      drawText(hint, canvas.width / 2, 70, 20, "white", "rgba(120, 0, 0, 0.7)");
+      drawText(hint, GAME_WIDTH / 2, 70, 20, "white", "rgba(120, 0, 0, 0.7)");
     }
   }
 
@@ -5486,6 +5507,8 @@
     // --- Far away things (they move slowly or not at all) ---
     // Going through the palace gate: everything shakes!
     const shake = gateShake() * 6;
+    // Every game pixel is drawn as pixelScale real pixels (big and sharp screen)
+    ctx.setTransform(pixelScale, 0, 0, pixelScale, 0, 0);
     ctx.save();
     ctx.translate(randomBetween(-shake, shake), randomBetween(-shake, shake));
 
@@ -5500,7 +5523,7 @@
     if (currentLevel === 2) {
       // Warm orange sunset light on the mountains and clouds
       ctx.fillStyle = "rgba(255, 110, 60, 0.22)";
-      ctx.fillRect(0, 0, canvas.width, GROUND_TOP);
+      ctx.fillRect(0, 0, GAME_WIDTH, GROUND_TOP);
     }
 
     // --- The world (moves with the camera) ---
@@ -5541,7 +5564,7 @@
     // Red flash after a hit
     if (hitFlash > 0) {
       ctx.fillStyle = "rgba(255, 40, 0, " + (0.4 * hitFlash) + ")";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
       hitFlash -= 0.04;
     }
 
@@ -5557,7 +5580,7 @@
     // Short messages ("You bought a sword!")
     if (messageTimer > 0) {
       ctx.globalAlpha = Math.min(1, messageTimer / 30);
-      drawText(message, canvas.width / 2, gameState === "shop" || gameState === "start" ? 425 : 105, 22, "#ffe08a", "rgba(0, 0, 0, 0.75)");
+      drawText(message, GAME_WIDTH / 2, gameState === "shop" || gameState === "start" ? 425 : 105, 22, "#ffe08a", "rgba(0, 0, 0, 0.75)");
       ctx.globalAlpha = 1;
     }
     drawLevelTitle();
@@ -5635,13 +5658,22 @@
     }
 
     // Lesson 1: the canvas is 800 x 450
-    check("Canvas width is 800", canvas.width === 800);
-    check("Canvas height is 450", canvas.height === 450);
+    check("Canvas width is 800", GAME_WIDTH === 800);
+    check("Canvas height is 450", GAME_HEIGHT === 450);
+    // After Lesson 15: big and sharp screen. The world stays 800 x 450, the real canvas grows
+    check("Sharp screen: the real canvas is the game size times pixelScale",
+      pixelScale >= 1 && canvas.width === Math.round(GAME_WIDTH * pixelScale) &&
+      canvas.height === Math.round(GAME_HEIGHT * pixelScale));
+    check("Sharp screen: the game is drawn bigger by pixelScale",
+      Math.abs(ctx.getTransform().a - pixelScale) < 0.001 && Math.abs(ctx.getTransform().d - pixelScale) < 0.001);
+    const bigBox = canvas.getBoundingClientRect();
+    check("Big screen: a click in the middle of the screen is the middle of the game",
+      Math.abs(screenToGame(bigBox.left + bigBox.width / 2, bigBox.top + bigBox.height / 2, bigBox).x - GAME_WIDTH / 2) < 1);
 
     // Clouds upgrade: there are 5 clouds, all up in the sky
     check("There are 5 clouds", clouds.length === 5);
     check("All clouds are in the sky (above the ground)",
-      clouds.every(c => c.y < canvas.height - GROUND_HEIGHT - 50));
+      clouds.every(c => c.y < GAME_HEIGHT - GROUND_HEIGHT - 50));
 
     // Sun, mountains and grass upgrade
     check("The sun is in the sky", sun.y + sun.radius < GROUND_TOP);
@@ -5649,7 +5681,7 @@
     check("There are back and front mountains", mountainLayers.length >= 2);
     check("Mountains are not taller than the sky",
       mountainLayers.every(layer => layer.points.every(p => p.y > 0)));
-    check("Grass covers the whole width", grassBlades.length >= canvas.width / 4);
+    check("Grass covers the whole width", grassBlades.length >= GAME_WIDTH / 4);
 
     // Realistic upgrade
     check("Every cloud is made of many puffs", clouds.every(c => c.puffs.length >= 8));
@@ -5746,18 +5778,18 @@
     gravity = savedGravity;
 
     // Upgrade: camera follows the slime
-    check("The world is wider than the screen", WORLD_WIDTH > canvas.width);
+    check("The world is wider than the screen", WORLD_WIDTH > GAME_WIDTH);
     player.x = 1500;
     updateCamera();
     const slimeOnScreen = player.x - cameraX;
     check("Camera follows the slime (slime stays on screen)",
-      cameraX > 0 && slimeOnScreen > 0 && slimeOnScreen < canvas.width);
+      cameraX > 0 && slimeOnScreen > 0 && slimeOnScreen < GAME_WIDTH);
     player.x = 0;
     updateCamera();
     check("Camera doesn't go past the left edge", cameraX === 0);
     player.x = WORLD_WIDTH;
     updateCamera();
-    check("Camera doesn't go past the right edge", cameraX === levelRight() - canvas.width);
+    check("Camera doesn't go past the right edge", cameraX === levelRight() - GAME_WIDTH);
 
     // Upgrade: fireballs send the slime back to the start
     check("The start point is on the left", START_X < 100);
@@ -5935,7 +5967,7 @@
     resetBat();
     check("The bat lives in the cave", isInCave(bat.minX) && isInCave(bat.maxX));
     player.x = 1000; player.y = GROUND_TOP - player.height; player.vy = 0;
-    let batLowest = 0, batHighest = canvas.height;
+    let batLowest = 0, batHighest = GAME_HEIGHT;
     for (let i = 0; i < 400; i++) {
       updateBat();
       batLowest = Math.max(batLowest, bat.y);
@@ -6296,7 +6328,7 @@
     updateCamera();
     player.x = LEVEL1_END;
     updateCamera();
-    check("In level 1 the camera doesn't show level 2", cameraX + canvas.width <= LEVEL1_END);
+    check("In level 1 the camera doesn't show level 2", cameraX + GAME_WIDTH <= LEVEL1_END);
     // Free the friend, then walk into the gate
     friend.state = "free";
     player.x = DOOR_X - player.width / 2;
