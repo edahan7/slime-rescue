@@ -1418,6 +1418,45 @@
     playTone(311, 220, 0.9, "square", 0.06, 0.8);
   }
 
+  // ===== More sounds (Noam's list, after Lesson 15) =====
+  // Hurt: a low "ouch" buzz going down
+  function playHurtSound() {
+    playTone(320, 90, 0.25, "sawtooth", 0.07);
+  }
+
+  // Weapon swing: a quick "whoosh"
+  function playSwingSound() {
+    playTone(1400, 300, 0.12, "triangle", 0.06);
+  }
+
+  // A knight is beaten: "ta-da-DAM!"
+  function playKnightDefeatSound() {
+    playTone(392, 392, 0.1, "square", 0.06, 0);
+    playTone(523, 523, 0.1, "square", 0.06, 0.1);
+    playTone(784, 784, 0.3, "square", 0.06, 0.2);
+  }
+
+  // Buying in the shop: "cha-ching!"
+  function playBuySound() {
+    playTone(1568, 1568, 0.06, "square", 0.05, 0);
+    playTone(2093, 2093, 0.25, "square", 0.05, 0.07);
+    playTone(1319, 1319, 0.25, "triangle", 0.04, 0.07);
+  }
+
+  // The friend is free: a happy little song
+  function playFriendFreeSound() {
+    const notes = [659, 784, 988, 1319];
+    notes.forEach((n, i) => playTone(n, n, 0.18, "sine", 0.08, i * 0.15));
+  }
+
+  // You won the game: a big fanfare "ta-ta-ta-TAAAM!"
+  function playVictorySound() {
+    const notes = [523, 523, 523, 659, 784];
+    const times = [0, 0.12, 0.24, 0.4, 0.6];
+    notes.forEach((n, i) => playTone(n, n, i === 4 ? 0.9 : 0.12, "square", 0.06, times[i]));
+    playTone(392, 392, 0.9, "triangle", 0.05, 0.6); // a deep note under the last one
+  }
+
   // ===== Move the player (runs every frame) =====
   function updatePlayer() {
     // 1. Walking: arrows push the slime left or right
@@ -1541,6 +1580,7 @@
     hitsTaken++;
     hitSpots.push(journey.length); // remember where, for the map at the end
     hitFlash = 0.7;
+    playHurtSound();
 
     // No hearts left: GAME OVER! (Lesson 8)
     if (playerHearts <= 0) {
@@ -2673,6 +2713,7 @@
       ownedWeapons.push(weapon);
       currentWeapon = weapon;
       showMessage("!קנית " + weapon.name);
+      playBuySound();
       return true;
     }
     showMessage("אין מספיק מטבעות");
@@ -2810,6 +2851,7 @@
       return;
     }
     player.attackTimer = ATTACK_TIME;
+    playSwingSound();
   }
 
   function updateAttack() {
@@ -2848,6 +2890,7 @@
     k.hearts = 0;
     k.deathTimer = 0;
     showMessage(allKnightsBeaten() ? "!ניצחת את שני האבירים" : "!ניצחת אביר");
+    playKnightDefeatSound();
     addScore(POINTS.enemy, k.x, GROUND_TOP - k.height - 40);
   }
 
@@ -3091,6 +3134,7 @@
       friend.state = "free";
       friend.thanksTimer = 180;
       addScore(POINTS.friend, friend.x, GROUND_TOP - 80);
+      playFriendFreeSound();
     }
     if (friend.thanksTimer > 0) friend.thanksTimer--;
 
@@ -4505,6 +4549,7 @@
       keys.jump = false;
       spawnConfetti();
       pickTitle(); // a new brave title for this win
+      playVictorySound();
     }
   }
 
@@ -6219,6 +6264,18 @@
     for (let i = 0; i < 30; i++) updatePlayer();
     check("Standing still makes no sound", soundsPlayed === soundsBefore);
     check("The tests are quiet (sounds muted)", soundsMuted === true);
+
+    // More sounds (Noam's list): every new sound plays, and it is played in the right place
+    const newSounds = [playHurtSound, playSwingSound, playKnightDefeatSound,
+                       playBuySound, playFriendFreeSound, playVictorySound];
+    check("New sounds: all 6 new sounds play",
+      newSounds.every(play => { const before = soundsPlayed; play(); return soundsPlayed > before; }));
+    check("New sounds: getting hurt plays the ouch sound", hurtPlayer.toString().includes("playHurtSound()"));
+    check("New sounds: swinging a weapon plays the whoosh", startAttack.toString().includes("playSwingSound()"));
+    check("New sounds: beating a knight plays ta-da", defeatKnight.toString().includes("playKnightDefeatSound()"));
+    check("New sounds: buying a weapon plays cha-ching", buyOrEquipWeapon.toString().includes("playBuySound()"));
+    check("New sounds: freeing the friend plays a happy song", updateJailAndFriend.toString().includes("playFriendFreeSound()"));
+    check("New sounds: winning plays the fanfare", checkFinish.toString().includes("playVictorySound()"));
 
     // Lesson 9: the golden treasure chest and the shield
     const savedChestOpened = chest.opened;
