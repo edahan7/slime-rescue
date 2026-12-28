@@ -2891,6 +2891,8 @@
     k.deathTimer = 0;
     showMessage(allKnightsBeaten() ? "!ניצחת את שני האבירים" : "!ניצחת אביר");
     playKnightDefeatSound();
+    key.fromX = k.x;                       // (the key will fly out from here)
+    key.fromY = GROUND_TOP - k.height;
     addScore(POINTS.enemy, k.x, GROUND_TOP - k.height - 40);
   }
 
@@ -3125,9 +3127,109 @@
     return currentSkin === skins[2] ? skins[1] : skins[2];
   }
 
+  // ===== The key to the prison (Noam's idea) =====
+  // After both knights fall, a gold key flies onto the middle platform of the bridge.
+  // Jump up and take it, then bring it to the prison and the bars go up.
+  const KEY_PLATFORM = platforms[4]; // the middle step of the bridge after the prison
+  const KEY_FLY_TIME = 70;           // frames the key flies in the air
+  const key = {
+    state: "hidden", // "hidden" -> "flying" -> "waiting" -> "carried" -> "used"
+    fromX: JAIL_X - 100, fromY: GROUND_TOP - 60, // where it starts flying (the last knight)
+    x: 0, y: 0,      // the middle of the key
+    flyTimer: 0
+  };
+  const KEY_LAND_X = KEY_PLATFORM.x + KEY_PLATFORM.width / 2;
+  const KEY_LAND_Y = KEY_PLATFORM.top - 18;
+
+  function resetKey() {
+    key.state = "hidden";
+    key.flyTimer = 0;
+  }
+
+  function updateKey() {
+    // Both knights are beaten: the key jumps out and flies!
+    if (key.state === "hidden" && knights.every(k => !k.alive && k.deathTimer > 40)) {
+      key.state = "flying";
+      key.flyTimer = 0;
+      showMessage("!המפתח לכלא עף לגשר 🔑");
+      playTone(500, 1500, 0.4, "triangle", 0.06); // "fwiiip!"
+    }
+    if (key.state === "flying") {
+      key.flyTimer++;
+      const t = Math.min(1, key.flyTimer / KEY_FLY_TIME);
+      key.x = key.fromX + (KEY_LAND_X - key.fromX) * t;
+      key.y = key.fromY + (KEY_LAND_Y - key.fromY) * t - Math.sin(Math.PI * t) * 140; // a big arc
+      if (t >= 1) key.state = "waiting";
+    }
+    if (key.state === "waiting") {
+      key.x = KEY_LAND_X;
+      key.y = KEY_LAND_Y;
+      const touching = player.x < key.x + 14 && player.x + player.width > key.x - 14 &&
+                       player.y < key.y + 14 && player.y + player.height > key.y - 14;
+      if (touching) {
+        key.state = "carried";
+        showMessage("!לקחת את המפתח. עכשיו לכלא 🔑");
+        playTone(1047, 1568, 0.2, "square", 0.05); // "kling!"
+      }
+    }
+    // Bring the key to the prison: click, it opens!
+    if (key.state === "carried") {
+      const middle = player.x + player.width / 2;
+      if (middle > JAIL_X && middle < JAIL_X + JAIL_WIDTH) {
+        key.state = "used";
+        showMessage("!פתחת את הכלא 🔓");
+        playTone(300, 300, 0.06, "square", 0.07, 0);    // "click..."
+        playTone(450, 450, 0.08, "square", 0.07, 0.08); // "...clack!"
+      }
+    }
+  }
+
+  // A shiny gold key (it bobs up and down while it waits)
+  function drawKey() {
+    if (key.state !== "flying" && key.state !== "waiting") return;
+    const bob = key.state === "waiting" ? Math.sin(frameCount * 0.08) * 3 : 0;
+    ctx.save();
+    ctx.translate(key.x, key.y + bob);
+    if (key.state === "flying") ctx.rotate(key.flyTimer * 0.25); // it spins in the air
+    // Glow
+    const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 26);
+    glow.addColorStop(0, "rgba(255, 230, 120, 0.7)");
+    glow.addColorStop(1, "rgba(255, 230, 120, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, 26, 0, Math.PI * 2);
+    ctx.fill();
+    // Gold
+    const gold = ctx.createLinearGradient(-12, -8, 12, 8);
+    gold.addColorStop(0, "#fff3a8");
+    gold.addColorStop(0.5, "#f2b705");
+    gold.addColorStop(1, "#9a6a00");
+    ctx.fillStyle = gold;
+    ctx.strokeStyle = "#6b4700";
+    ctx.lineWidth = 1.5;
+    // The ring (the part you hold)
+    ctx.beginPath();
+    ctx.arc(-7, 0, 7, 0, Math.PI * 2);
+    ctx.arc(-7, 0, 3, 0, Math.PI * 2, true);
+    ctx.fill("evenodd");
+    ctx.stroke();
+    // The long part and the teeth
+    ctx.fillRect(-1, -2, 15, 4);
+    ctx.strokeRect(-1, -2, 15, 4);
+    ctx.fillRect(9, 2, 3, 5);
+    ctx.fillRect(4, 2, 3, 4);
+    // A little shine
+    ctx.fillStyle = "rgba(255, 255, 255, 0.8)";
+    ctx.beginPath();
+    ctx.arc(-9, -3, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   function updateJailAndFriend() {
-    // After both knights fall, the prison bars go up
-    if (knights.every(k => !k.alive && k.deathTimer > 40)) {
+    updateKey();
+    // The key is used: the prison bars go up
+    if (key.state === "used") {
       jail.doorOpen = Math.min(1, jail.doorOpen + 0.015);
     }
     if (jail.doorOpen >= 1 && friend.state === "jailed") {
@@ -5392,6 +5494,7 @@
     resetBat();
     resetDragon();
     jail.doorOpen = 0;
+    resetKey();
     friend.x = (CELL_LEFT + CELL_RIGHT) / 2;
     friend.state = "jailed";
     friend.hop = 0;
@@ -5601,6 +5704,7 @@
     drawCoins();
     for (const k of knights) drawKnight(k);
     drawFriend();
+    drawKey();
     drawLavaPools();
     drawFireballs();
     drawSpinningBlades();
@@ -6017,8 +6121,25 @@
       updateKnights();
       updateJailAndFriend();
     }
+    // (Noam's key: the prison doesn't open by itself anymore. The key flies to the bridge)
+    check("Key: after both knights fall, the key lands on the bridge platform",
+      key.state === "waiting" && key.x === KEY_LAND_X && key.y < KEY_PLATFORM.top);
+    check("Key: without the key the prison stays closed", jail.doorOpen === 0 && friend.state === "jailed");
+    // Jump up and take the key
+    player.x = KEY_LAND_X - player.width / 2;
+    player.y = KEY_PLATFORM.top - player.height;
+    updateJailAndFriend();
+    check("Key: touching the key takes it", key.state === "carried");
+    // Bring it to the prison
+    player.x = JAIL_X + JAIL_WIDTH / 2 - player.width / 2;
+    player.y = GROUND_TOP - player.height;
+    for (let i = 0; i < 120; i++) updateJailAndFriend();
     check("The prison door opens after both knights fall", jail.doorOpen === 1);
     check("The friend is free", friend.state === "free");
+    check("Key: the key was used to open the prison", key.state === "used");
+    check("Key: Restart hides the key again",
+      resetGuardAndJail.toString().includes("resetKey()") && (resetKey(), key.state === "hidden"));
+    key.state = "used"; // (put it back: the other tests go on with an open prison)
 
     // Lesson 8: the bat in the cave
     resetBat();
