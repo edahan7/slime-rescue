@@ -201,14 +201,14 @@
   // ===== Sky =====
   // A real sky is dark blue at the top and pale near the horizon
   function drawSky() {
-    // Level 2: a sunset sky (purple on top, orange and gold near the horizon)
+    // World 2, Lava Land: a dark smoky sky that glows red near the hot ground
     if (currentLevel === 2) {
-      const sunset = ctx.createLinearGradient(0, 0, 0, GROUND_TOP);
-      sunset.addColorStop(0, "#2b1a4a");   // dark purple (top)
-      sunset.addColorStop(0.45, "#a2416b"); // pink-red
-      sunset.addColorStop(0.75, "#f2763a"); // orange
-      sunset.addColorStop(1, "#ffd27a");    // gold (horizon)
-      ctx.fillStyle = sunset;
+      const lavaSky = ctx.createLinearGradient(0, 0, 0, GROUND_TOP);
+      lavaSky.addColorStop(0, "#160505");    // almost black smoke (top)
+      lavaSky.addColorStop(0.45, "#4a0f0a"); // dark red
+      lavaSky.addColorStop(0.8, "#9c2a0e");  // red
+      lavaSky.addColorStop(1, "#ff7a1f");    // orange glow (horizon)
+      ctx.fillStyle = lavaSky;
       ctx.fillRect(0, 0, GAME_WIDTH, GROUND_TOP);
       return;
     }
@@ -545,9 +545,9 @@
       // Stone slab
       const stone = ctx.createLinearGradient(0, p.top, 0, p.top + PLATFORM_THICKNESS);
       if (p.x >= LEVEL2_START) {
-        // Level 2: warm sunset sandstone, like the mountains
-        stone.addColorStop(0, "#e0a070");
-        stone.addColorStop(1, "#8e4a3a");
+        // World 2, Lava Land: black volcanic stone
+        stone.addColorStop(0, "#5a4440");
+        stone.addColorStop(1, "#1e1412");
       } else {
         stone.addColorStop(0, "#9a9187");
         stone.addColorStop(1, "#5e574f");
@@ -565,12 +565,18 @@
         ctx.lineTo(x + 2, p.top + PLATFORM_THICKNESS);
         ctx.stroke();
       }
-      // Grass on top
-      ctx.fillStyle = "#4b9e2f";
-      ctx.fillRect(p.x + 1, p.top - 2, p.width - 2, 5);
-      ctx.fillStyle = "#3a8a24";
-      for (let x = p.x + 3; x < p.x + p.width - 3; x += 5) {
-        ctx.fillRect(x, p.top - 5 - (x % 3), 2, 5);
+      if (p.x >= LEVEL2_START) {
+        // Lava Land: no grass, a hot glowing crack on top instead
+        ctx.fillStyle = "rgba(255, 120, 30, " + (0.55 + Math.sin(frameCount * 0.06 + p.x) * 0.25) + ")";
+        ctx.fillRect(p.x + 4, p.top, p.width - 8, 2);
+      } else {
+        // Grass on top
+        ctx.fillStyle = "#4b9e2f";
+        ctx.fillRect(p.x + 1, p.top - 2, p.width - 2, 5);
+        ctx.fillStyle = "#3a8a24";
+        for (let x = p.x + 3; x < p.x + p.width - 3; x += 5) {
+          ctx.fillRect(x, p.top - 5 - (x % 3), 2, 5);
+        }
       }
       // A moving platform has glowing arrows: "I move!"
       if (p.speed) {
@@ -836,6 +842,14 @@
 
   // The ground is drawn in "world" position (the camera moves it)
   function drawGround() {
+    // World 2, Lava Land: black rock and lava cracks instead of grass and flowers
+    if (currentLevel === 2) {
+      drawLavaGround();
+      for (const pit of pits) {
+        if (isAreaVisible(pit.x1 - 10, pit.x2 + 10)) drawPit(pit);
+      }
+      return;
+    }
     // Grass field on top
     const grassGradient = ctx.createLinearGradient(0, GROUND_TOP, 0, GROUND_TOP + 22);
     grassGradient.addColorStop(0, "#4b9e2f");
@@ -936,7 +950,7 @@
     }
 
     // Grass edge hanging over the hole
-    ctx.fillStyle = "#3a8a26";
+    ctx.fillStyle = currentLevel === 2 ? "#3b2622" : "#3a8a26"; // (Lava Land: black rock, no grass)
     ctx.beginPath();
     ctx.roundRect(pit.x1 - 6, GROUND_TOP - 2, 10, 7, 3);
     ctx.roundRect(pit.x2 - 4, GROUND_TOP - 2, 10, 7, 3);
@@ -4120,13 +4134,118 @@
     ctx.fill();
   }
 
+  // ===== World 2: Lava Land (Noam's worlds) =====
+  // A big volcano far away. It erupts: lava runs down and smoke goes up.
+  function drawVolcano() {
+    const x = 560, top = 150, baseY = GROUND_TOP, half = 230;
+    // Red glow behind the volcano
+    const glow = ctx.createRadialGradient(x, top, 10, x, top, 260);
+    glow.addColorStop(0, "rgba(255, 120, 30, 0.55)");
+    glow.addColorStop(1, "rgba(255, 60, 0, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - 260, top - 260, 520, 520);
+    // Smoke going up from the top (big dark puffs that slowly rise)
+    for (let i = 0; i < 6; i++) {
+      const rise = (frameCount * 0.25 + i * 40) % 240;
+      const r = 26 + rise * 0.22;
+      ctx.fillStyle = "rgba(40, 25, 25, " + (0.55 * (1 - rise / 240)).toFixed(3) + ")";
+      ctx.beginPath();
+      ctx.arc(x + Math.sin(i * 1.7 + frameCount * 0.01) * 20 - rise * 0.15, top - 10 - rise, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // The mountain itself (dark rock)
+    const rock = ctx.createLinearGradient(0, top, 0, baseY);
+    rock.addColorStop(0, "#3a1c16");
+    rock.addColorStop(1, "#140808");
+    ctx.fillStyle = rock;
+    ctx.beginPath();
+    ctx.moveTo(x - half, baseY);
+    ctx.lineTo(x - 38, top);
+    ctx.lineTo(x + 38, top);
+    ctx.lineTo(x + half, baseY);
+    ctx.closePath();
+    ctx.fill();
+    // Lava rivers running down the sides
+    const flow = 0.6 + Math.sin(frameCount * 0.05) * 0.2;
+    ctx.strokeStyle = "rgba(255, 110, 20, " + flow.toFixed(3) + ")";
+    ctx.lineWidth = 5;
+    ctx.lineCap = "round";
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(x + side * 20, top + 2);
+      ctx.quadraticCurveTo(x + side * 50, top + 70, x + side * 75, top + 140);
+      ctx.quadraticCurveTo(x + side * 95, top + 200, x + side * 140, baseY - 10);
+      ctx.stroke();
+    }
+    // The crater: glowing hot
+    const crater = ctx.createRadialGradient(x, top, 2, x, top, 40);
+    crater.addColorStop(0, "#fff2a0");
+    crater.addColorStop(0.4, "#ff9a1f");
+    crater.addColorStop(1, "rgba(255, 60, 0, 0)");
+    ctx.fillStyle = crater;
+    ctx.beginPath();
+    ctx.ellipse(x, top, 40, 14, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Hot embers (little sparks) float up all over the sky
+  const embers = [];
+  for (let i = 0; i < 40; i++) {
+    embers.push({ x: Math.random() * GAME_WIDTH, y: Math.random() * GROUND_TOP,
+                  speed: 0.3 + Math.random() * 0.8, size: 1 + Math.random() * 2,
+                  wiggle: Math.random() * Math.PI * 2 });
+  }
+  function drawEmbers() {
+    for (const e of embers) {
+      e.y -= e.speed;
+      e.wiggle += 0.03;
+      if (e.y < -5) { e.y = GROUND_TOP + 5; e.x = Math.random() * GAME_WIDTH; }
+      const x = e.x + Math.sin(e.wiggle) * 6;
+      ctx.fillStyle = "rgba(255, " + Math.round(140 + e.size * 30) + ", 40, 0.85)";
+      ctx.beginPath();
+      ctx.arc(x, e.y, e.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // The ground of Lava Land: black rock with glowing cracks (instead of grass)
+  const lavaCracks = [];
+  for (let x = LEVEL2_START; x < WORLD_WIDTH; x += 35 + Math.random() * 60) {
+    lavaCracks.push({ x: x, len: 14 + Math.random() * 30, tilt: (Math.random() - 0.5) * 0.8,
+                      phase: Math.random() * Math.PI * 2 });
+  }
+  function drawLavaGround() {
+    const rock = ctx.createLinearGradient(0, GROUND_TOP, 0, GAME_HEIGHT);
+    rock.addColorStop(0, "#3b2622");
+    rock.addColorStop(0.15, "#24160f");
+    rock.addColorStop(1, "#0e0806");
+    ctx.fillStyle = rock;
+    ctx.fillRect(cameraX, GROUND_TOP, GAME_WIDTH, GROUND_HEIGHT);
+    // Hot orange edge on top, like the rock is warm
+    ctx.fillStyle = "rgba(255, 110, 30, 0.35)";
+    ctx.fillRect(cameraX, GROUND_TOP, GAME_WIDTH, 2);
+    // Glowing lava cracks
+    ctx.lineCap = "round";
+    for (const c of lavaCracks) {
+      if (!isVisible(c.x, 40)) continue;
+      const glow = 0.55 + Math.sin(frameCount * 0.06 + c.phase) * 0.3;
+      ctx.strokeStyle = "rgba(255, 120, 20, " + glow.toFixed(3) + ")";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(c.x, GROUND_TOP + 4);
+      ctx.lineTo(c.x + c.len * c.tilt, GROUND_TOP + 4 + c.len * 0.5);
+      ctx.lineTo(c.x + c.len * (c.tilt + 0.4), GROUND_TOP + 4 + c.len);
+      ctx.stroke();
+    }
+  }
+
   // The big "Level 2" title when we arrive
   function drawLevelTitle() {
     if (levelTitleTimer <= 0 || gameState !== "play") return;
     levelTitleTimer--;
     ctx.globalAlpha = Math.min(1, levelTitleTimer / 40);
-    drawText("Level 2", GAME_WIDTH / 2, 170, 54, "#ffd27a", "rgba(60, 20, 40, 0.85)");
-    drawText("!שלב 2: ארץ השקיעה", GAME_WIDTH / 2, 220, 24, "white", "rgba(60, 20, 40, 0.85)");
+    drawText("World 2", GAME_WIDTH / 2, 170, 54, "#ffb347", "rgba(60, 10, 0, 0.85)");
+    drawText("!עולם 2: ארץ הלבה 🌋", GAME_WIDTH / 2, 220, 24, "white", "rgba(60, 10, 0, 0.85)");
     ctx.globalAlpha = 1;
   }
 
@@ -5610,11 +5729,11 @@
     drawText("⏱ " + (timerFrames / 60).toFixed(1), 67, 29, 17, "white");
 
     // Which level are we in? (Lesson 10)
-    ctx.fillStyle = currentLevel === 2 ? "rgba(120, 40, 60, 0.55)" : "rgba(0, 0, 0, 0.35)";
+    ctx.fillStyle = currentLevel === 2 ? "rgba(140, 30, 0, 0.6)" : "rgba(0, 0, 0, 0.35)";
     ctx.beginPath();
     ctx.roundRect(12, 50, 110, 24, 8);
     ctx.fill();
-    drawText("Level " + currentLevel, 67, 63, 15, currentLevel === 2 ? "#ffd27a" : "white");
+    drawText("World " + currentLevel, 67, 63, 15, currentLevel === 2 ? "#ffb347" : "white"); // (Noam: every level is a world for now)
 
     // Coins
     ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
@@ -5674,16 +5793,18 @@
 
     drawSky();
     sun.angle += sun.spinSpeed;
-    if (currentLevel === 2) drawSunsetSun();
-    else drawSun();
+    if (currentLevel !== 2) drawSun(); // (Lava Land has a volcano instead of the sun)
     for (const layer of mountainLayers) {
       drawMountainLayer(layer);
     }
     drawClouds();
     if (currentLevel === 2) {
-      // Warm orange sunset light on the mountains and clouds
-      ctx.fillStyle = "rgba(255, 110, 60, 0.22)";
+      // Lava Land: the mountains turn dark, the clouds become smoke,
+      // then the big volcano and the embers flying up
+      ctx.fillStyle = "rgba(45, 6, 0, 0.72)";
       ctx.fillRect(0, 0, GAME_WIDTH, GROUND_TOP);
+      drawVolcano();
+      drawEmbers();
     }
 
     // --- The world (moves with the camera) ---
@@ -6575,6 +6696,29 @@
     const bigPit = pits.find(p => p.x1 >= LEVEL2_START);
     check("There is a moving platform in level 2", movingPlatforms.length >= 1 && mover.x >= LEVEL2_START);
     check("Level 2 has a pit too wide to jump over", bigPit && bigPit.x2 - bigPit.x1 >= 250);
+
+    // Noam's worlds: World 2 is Lava Land
+    const savedWorld = currentLevel;
+    const skyColor = () => {
+      const p = ctx.getImageData(Math.round(400 * pixelScale), Math.round(20 * pixelScale), 1, 1).data;
+      return { r: p[0], g: p[1], b: p[2] };
+    };
+    currentLevel = 1;
+    drawSky();
+    const grassSky = skyColor();
+    currentLevel = 2;
+    drawSky();
+    const lavaSky = skyColor();
+    check("Lava Land: World 1 has a blue sky", grassSky.b > grassSky.r);
+    check("Lava Land: World 2 has a dark red smoky sky", lavaSky.r > lavaSky.b && lavaSky.r < 120);
+    check("Lava Land: glowing lava cracks cover the ground of World 2",
+      lavaCracks.length > 20 && lavaCracks.every(c => c.x >= LEVEL2_START));
+    check("Lava Land: embers fly in the sky", embers.length === 40);
+    let volcanoOk = true;
+    try { drawVolcano(); drawEmbers(); drawLavaGround(); } catch (e) { volcanoOk = false; }
+    check("Lava Land: the volcano, embers and lava ground draw without errors", volcanoOk);
+    check("Lava Land: the dragon (the boss) lives in World 2", dragon.x >= LEVEL2_START);
+    currentLevel = savedWorld;
     check("The moving platform stays over the pit",
       mover.minX >= bigPit.x1 && mover.maxX + mover.width <= bigPit.x2);
     resetMovingPlatforms();
